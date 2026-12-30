@@ -127,12 +127,13 @@ export default function DispatchDashboardPage() {
   const [fare, setFare] = useState("");
 
   useEffect(() => {
-    // TODO: Call GET /api/rides here
-    // Example steps:
-    // 1. Fetch "/api/rides"
-    // 2. Parse JSON response into Ride[]
-    // 3. Call setRides(data) to populate the dashboard
-    void setRides;
+    async function loadRides() {
+      const res = await fetch("/api/rides");
+      if (!res.ok) return;
+      const data: Ride[] = await res.json();
+      setRides(data);
+    }
+    loadRides();
   }, []);
 
   // Derived summary metrics from the rides state array
@@ -142,7 +143,7 @@ export default function DispatchDashboardPage() {
     (ride) => ride.status === "Completed"
   ).length;
 
-  function handleAddRide(event: FormEvent<HTMLFormElement>) {
+  async function handleAddRide(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const newRidePayload = {
@@ -153,33 +154,47 @@ export default function DispatchDashboardPage() {
       fare: Number(fare) || 0,
     };
 
-    // TODO: Call POST /api/rides here
-    // Example steps:
-    // 1. Send POST request to "/api/rides" with JSON.stringify(newRidePayload)
-    // 2. If response is OK (201), append the returned Ride to state: setRides((prev) => [createdRide, ...prev])
-    // 3. Reset the form fields (setCustomerName(""), setPickup(""), setDropoff(""), setFare(""))
-    void newRidePayload;
+    const res = await fetch("/api/rides", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newRidePayload),
+    });
+
+    if (res.ok) {
+      const createdRide: Ride = await res.json();
+      setRides((prev) => [createdRide, ...prev]);
+      setCustomerName("");
+      setPickup("");
+      setDropoff("");
+      setFare("");
+    }
   }
 
-  function handleAdvanceStatus(ride: Ride) {
+  async function handleAdvanceStatus(ride: Ride) {
     const nextStatus = getNextStatus(ride.status);
     if (!nextStatus) return;
 
-    // TODO: Call PATCH /api/rides/[id] here
-    // Example steps:
-    // 1. Send PATCH request to `/api/rides/${ride.id}` with JSON.stringify({ status: nextStatus })
-    // 2. If response is OK (200), update the matching ride's status in state:
-    //    setRides((prev) => prev.map((r) => (r.id === ride.id ? { ...r, status: nextStatus } : r)))
-    void nextStatus;
+    const res = await fetch(`/api/rides/${ride.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: nextStatus }),
+    });
+
+    if (res.ok) {
+      setRides((prev) =>
+        prev.map((r) => (r.id === ride.id ? { ...r, status: nextStatus } : r))
+      );
+    }
   }
 
-  function handleDeleteRide(rideId: string) {
-    // TODO: Call DELETE /api/rides/[id] here
-    // Example steps:
-    // 1. Send DELETE request to `/api/rides/${rideId}`
-    // 2. If response is OK (200), remove the ride from state:
-    //    setRides((prev) => prev.filter((r) => r.id !== rideId))
-    void rideId;
+  async function handleDeleteRide(rideId: string) {
+    const res = await fetch(`/api/rides/${rideId}`, {
+      method: "DELETE",
+    });
+
+    if (res.ok) {
+      setRides((prev) => prev.filter((r) => r.id !== rideId));
+    }
   }
 
   return (

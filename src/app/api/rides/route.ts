@@ -1,52 +1,54 @@
 import { NextResponse } from "next/server";
-// Uncomment these imports when you are ready to implement Firestore logic:
-// import { addDoc, collection, getDocs, orderBy, query } from "firebase/firestore";
-// import { db } from "@/lib/firebase";
-// import type { Ride } from "@/types/ride";
+import { addDoc, collection, getDocs, orderBy, query } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import type { Ride } from "@/types/ride";
 
-/**
- * GET /api/rides
- * Fetch all rides from the Firestore "rides" collection.
- */
 export async function GET() {
-  // TODO: Implement GET /api/rides
-  // Step 1: Reference the Firestore "rides" collection using collection(db, "rides")
-  //         (optionally order by "createdAt" descending with query & orderBy).
-  // Step 2: Fetch documents using getDocs(...).
-  // Step 3: Map each document into a Ride object: { id: doc.id, ...doc.data() }.
-  // Step 4: Return the array as JSON with HTTP Status 200:
-  //         return NextResponse.json(rides, { status: 200 });
-  // Step 5: Wrap in try/catch and return Status 500 on unexpected errors.
+  try {
+    const q = query(collection(db, "rides"), orderBy("createdAt", "desc"));
+    const snapshot = await getDocs(q);
 
-  return NextResponse.json(
-    { message: "TODO: Implement GET /api/rides" },
-    { status: 501 }
-  );
+    const rides: Ride[] = snapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...(doc.data() as Omit<Ride, "id">),
+    }));
+
+    return NextResponse.json(rides, { status: 200 });
+  } catch (error) {
+    console.error("GET /api/rides error:", error);
+    return NextResponse.json({ error: "Failed to fetch rides" }, { status: 500 });
+  }
 }
 
-/**
- * POST /api/rides
- * Validate input and create a new ride document in Firestore.
- */
 export async function POST(request: Request) {
-  // TODO: Implement POST /api/rides
-  // Step 1: Parse the JSON body: const body = await request.json();
-  // Step 2: Validate that customerName, pickup, and dropoff are non-empty strings.
-  //         If any required field is missing/empty, return Status 400:
-  //         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-  // Step 3: Build the new ride object with:
-  //         - customerName, pickup, dropoff, vehicle, fare (Number(body.fare))
-  //         - status: "Pending"
-  //         - createdAt: new Date().toISOString() (or Firestore serverTimestamp())
-  // Step 4: Save to Firestore "rides" collection using addDoc(collection(db, "rides"), newRide).
-  // Step 5: Return the created ride (including id: docRef.id) with HTTP Status 201:
-  //         return NextResponse.json({ id: docRef.id, ...newRide }, { status: 201 });
-  // Step 6: Wrap in try/catch and return Status 500 on unexpected errors.
+  try {
+    const body = await request.json();
+    const customerName = String(body.customerName ?? "").trim();
+    const pickup = String(body.pickup ?? "").trim();
+    const dropoff = String(body.dropoff ?? "").trim();
 
-  void request;
+    if (!customerName || !pickup || !dropoff) {
+      return NextResponse.json(
+        { error: "customerName, pickup, and dropoff are required" },
+        { status: 400 }
+      );
+    }
 
-  return NextResponse.json(
-    { message: "TODO: Implement POST /api/rides" },
-    { status: 501 }
-  );
+    const newRide: Omit<Ride, "id"> = {
+      customerName,
+      pickup,
+      dropoff,
+      vehicle: body.vehicle || "Toyota Corolla",
+      fare: Number(body.fare) || 0,
+      status: "Pending",
+      createdAt: new Date().toISOString(),
+    };
+
+    const docRef = await addDoc(collection(db, "rides"), newRide);
+
+    return NextResponse.json({ id: docRef.id, ...newRide }, { status: 201 });
+  } catch (error) {
+    console.error("POST /api/rides error:", error);
+    return NextResponse.json({ error: "Failed to create ride" }, { status: 500 });
+  }
 }
